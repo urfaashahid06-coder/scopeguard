@@ -1,6 +1,6 @@
 // Run: node scripts/test-agent.js   (uses a fake model, so it needs no key and costs nothing)
 const assert=require('assert'),A=require('../lib/agent.js'),{projects}=require('../data/samples.json');
-const P=projects[0],Cc=projects[2];
+const P=projects[0],Cc=projects[2],D=projects[3];
 const good=P.messages.flatMap((m,i)=>m.expected&&m.expected.type!=='not_a_request'?[{message:i,type:m.expected.type,hours:m.expected.hours||0,quote:m.text,reason:'test'}]:[]);
 const scripted=l=>{let n=0;return async()=>l[Math.min(n++,l.length-1)]};
 
@@ -154,6 +154,42 @@ const scripted=l=>{let n=0;return async()=>l[Math.min(n++,l.length-1)]};
  assert.ok(A.checkInput({contract:P.contract,messages:[{from:'bot',date:'2026-01-01',text:'hi'}]}),'rejects invalid sender');
  assert.ok(A.checkInput({contract:P.contract,messages:[{from:'client',date:'',text:'hi'}]}),'rejects empty date');
  assert.ok(A.checkInput({contract:P.contract,messages:[{from:'client',text:'hi'}]}),'rejects missing date');
+
+ // Language field validation
+ assert.strictEqual(A.checkInput({...P, language:'en'}), null, 'accepts language: en');
+ assert.strictEqual(A.checkInput({...P, language:'roman-ur'}), null, 'accepts language: roman-ur');
+ assert.ok(A.checkInput({...P, language:'ur'}), 'rejects unsupported language: ur');
+ assert.ok(A.checkInput({...P, language:'fr'}), 'rejects unsupported language: fr');
+ assert.ok(A.checkInput({...P, language:123}), 'rejects non-string language');
+
+ // --- Project D (Roman Urdu chat) fake-model tests ---
+ assert.ok(D && D.id === 'D', 'Project D exists in samples.json');
+ const goodD = D.messages.flatMap((m,i)=>m.expected&&m.expected.type!=='not_a_request'?[{message:i,type:m.expected.type,hours:m.expected.hours||0,quote:m.text,reason:'test'}]:[]);
+ assert.strictEqual(goodD.length, 5, 'Project D has 5 actionable requests');
+
+ // Analyze Project D
+ let resD = await A.runAnalyze(D, scripted([{items: goodD}]));
+ assert.ok(resD.ok, 'Project D analyze succeeded');
+ assert.strictEqual(resD.summary.extraCost, 70000, 'Project D extra cost calculated as Rs 70,000');
+ assert.strictEqual(resD.summary.revisionRounds, 2, 'Project D revision rounds counted as 2');
+ assert.strictEqual(resD.summary.overRevisionsBy, 0, 'Project D over revisions is 0');
+
+ // Draft Project D in Roman Urdu
+ const goodDraftUrdu = 'Salam! Kaam ke updates ka shukriya. Payment gateway integration aur mobile app agreed scope se baahir hain. Inka total Rs 70,000 banta hai 35 ghantay ke hisaab se Rs 2,000 per hour par. Revision rounds 2 of 2 mukammal ho chuke hain. Kya main updated quote bhej doon?';
+ let capturedPrompt = '';
+ let draftD = await A.runDraft({...D, items: goodD, language: 'roman-ur'}, async (prompt) => {
+  capturedPrompt = prompt;
+  return { draft: goodDraftUrdu };
+ });
+ assert.ok(draftD.ok, 'Project D Roman Urdu draft succeeded');
+ assert.strictEqual(draftD.summary.extraCost, 70000, 'Project D draft summary extraCost is 70000');
+ assert.ok(capturedPrompt.includes('Roman Urdu'), 'draft prompt includes Roman Urdu instruction');
+ assert.ok(capturedPrompt.includes('Rs 34,500') || capturedPrompt.includes('Latin digits'), 'draft prompt instructs Latin digits for money');
+
+ // Verify that an invalid Roman Urdu draft omitting 'Rs' or with uncalculated numbers fails checkDraft
+ const badDraftUrdu = 'Salam! Kaam ke updates ka shukriya. Payment gateway aur mobile app ke 70000 rupay banengay. Kya main quote bhej doon?';
+ let badDraftRes = await A.runDraft({...D, items: goodD, language: 'roman-ur'}, scripted([{ draft: badDraftUrdu }]));
+ assert.ok(!badDraftRes.ok, 'rejects Roman Urdu draft without properly formatted Rs amount');
 
  console.log('All agent tests passed.');
 })().catch(e=>{console.error(e);process.exit(1)});

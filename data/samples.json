@@ -32,4 +32,15 @@
  {"from":"client","date":"2026-11-03","text":"Post 3 needs a different caption.","expected":{"type":"revision"}},
  {"from":"client","date":"2026-11-04","text":"Can we use this photo for post 5?","expected":{"type":"in_scope"}},
  {"from":"client","date":"2026-11-05","text":"Thanks, looks great!","expected":{"type":"not_a_request"}}],
- "expectedSummary":{"extraCost":0,"revisionRounds":1,"overRevisionsBy":0}}]}
+ "expectedSummary":{"extraCost":0,"revisionRounds":1,"overRevisionsBy":0}},
+{"id":"D","title":"Online store design (Roman Urdu chat)","synthetic":true,
+ "contract":{"currency":"PKR","price":50000,"hourlyRate":2000,"revisionRounds":2,"deliverables":["Landing page design","Product listing page","Shopping cart page"],"notIncluded":["Payment gateway integration","Custom animations","Mobile app"]},
+ "messages":[
+ {"from":"freelancer","date":"2026-11-20","text":"Salam! Agreed scope: 3 store pages (landing, products, cart) for Rs 50,000, 2 revision rounds."},
+ {"from":"client","date":"2026-11-20","text":"Theek hai, pehle landing page ka design shuru karein.","expected":{"type":"in_scope"}},
+ {"from":"client","date":"2026-11-21","text":"Landing page par banner ka color green se dark blue kar dein.","expected":{"type":"revision"}},
+ {"from":"client","date":"2026-11-22","text":"Ek payment gateway integration bhi add kar dein taake card se payment ho sakay.","expected":{"type":"out_of_scope","hours":10}},
+ {"from":"client","date":"2026-11-23","text":"Product page par items ki grid 3 columns ki jagah 4 columns kar dein.","expected":{"type":"revision"}},
+ {"from":"client","date":"2026-11-24","text":"Bohat acha lag raha hai, shukriya!","expected":{"type":"not_a_request"}},
+ {"from":"client","date":"2026-11-25","text":"Mobile app bhi banani hogi hamaray store ke liye.","expected":{"type":"out_of_scope","hours":25}}],
+ "expectedSummary":{"extraCost":70000,"revisionRounds":2,"overRevisionsBy":0}}]}

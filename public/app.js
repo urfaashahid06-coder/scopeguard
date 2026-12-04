@@ -146,6 +146,7 @@
     countUnclear: document.getElementById('countUnclear'),
 
     // Draft
+    draftLanguage: document.getElementById('draftLanguage'),
     draftTextarea: document.getElementById('draftTextarea'),
     draftWordCount: document.getElementById('draftWordCount'),
     copyDraftBtn: document.getElementById('copyDraftBtn'),
@@ -608,6 +609,7 @@
         await wait(200);
 
         let draftText = '';
+        const selectedLang = (el.draftLanguage && el.draftLanguage.value) || 'en';
         if (analyzeRes.summary && analyzeRes.summary.extraCost > 0) {
           setPipelineStep(4); // Draft Message
           try {
@@ -617,20 +619,23 @@
               body: JSON.stringify({
                 contract: currentProject.contract,
                 messages: currentProject.messages,
-                items: analyzeRes.items
+                items: analyzeRes.items,
+                language: selectedLang
               })
             });
             const draftData = await draftResp.json();
             if (draftData.ok) {
               draftText = draftData.draft;
             } else {
-              draftText = generateFallbackDraft(currentProject.contract, analyzeRes.summary, analyzeRes.items);
+              draftText = generateFallbackDraft(currentProject.contract, analyzeRes.summary, analyzeRes.items, selectedLang);
             }
           } catch (e) {
-            draftText = generateFallbackDraft(currentProject.contract, analyzeRes.summary, analyzeRes.items);
+            draftText = generateFallbackDraft(currentProject.contract, analyzeRes.summary, analyzeRes.items, selectedLang);
           }
         } else {
-          draftText = 'No out-of-scope requests were found, so no change request is needed.';
+          draftText = selectedLang === 'roman-ur'
+            ? 'Agreed scope se baahir koi request nahi mili, is liye change request ki zaroorat nahi hai.'
+            : 'No out-of-scope requests were found, so no change request is needed.';
         }
 
         setPipelineStep(5); // Audit Draft
@@ -672,12 +677,18 @@
     await wait(200);
   }
 
-  function generateFallbackDraft(contract, summary, items) {
+  function generateFallbackDraft(contract, summary, items, lang) {
+    const isUrdu = (lang || (el.draftLanguage && el.draftLanguage.value)) === 'roman-ur';
     if (!summary || !summary.extraCost) {
-      return 'No out-of-scope requests were found, so no change request is needed.';
+      return isUrdu
+        ? 'Agreed scope se baahir koi request nahi mili, is liye change request ki zaroorat nahi hai.'
+        : 'No out-of-scope requests were found, so no change request is needed.';
     }
     const oos = (items || []).filter(i => i.type === 'out_of_scope');
-    const quotes = oos.map(i => `"${i.quote}"`).join(', ');
+    const quotes = oos.map(i => `"${i.quote}"`).slice(0, 3).join(', ');
+    if (isUrdu) {
+      return `Salam! Updates ka shukriya. Kuch requests hamare agreed scope se baahir hain (${quotes}). Inka total ${money(summary.extraCost)} banta hai at ${money(contract.hourlyRate)}/hr. Kya main updated quote bhej doon?`;
+    }
     return `Hi! Thanks for the updates. The extra requests (${quotes}) are outside our initial agreement. They add up to ${money(summary.extraCost)} at ${money(contract.hourlyRate)} per hour. Shall I send an updated quote?`;
   }
 
@@ -1163,6 +1174,35 @@
     // Draft updates
     el.draftTextarea.addEventListener('input', updateDraftWordCount);
     el.copyDraftBtn.addEventListener('click', copyDraftToClipboard);
+    if (el.draftLanguage) {
+      el.draftLanguage.addEventListener('change', async () => {
+        if (latestAnalysisResult && latestAnalysisResult.items && latestAnalysisResult.summary && latestAnalysisResult.summary.extraCost > 0) {
+          const selectedLang = el.draftLanguage.value;
+          showToast(`Updating draft to ${selectedLang === 'roman-ur' ? 'Roman Urdu' : 'English'}...`);
+          try {
+            const resp = await fetch('/api/draft', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contract: currentProject.contract,
+                messages: currentProject.messages,
+                items: latestAnalysisResult.items,
+                language: selectedLang
+              })
+            });
+            const data = await resp.json();
+            if (data && data.ok) {
+              el.draftTextarea.value = data.draft;
+            } else {
+              el.draftTextarea.value = generateFallbackDraft(currentProject.contract, latestAnalysisResult.summary, latestAnalysisResult.items, selectedLang);
+            }
+          } catch (e) {
+            el.draftTextarea.value = generateFallbackDraft(currentProject.contract, latestAnalysisResult.summary, latestAnalysisResult.items, selectedLang);
+          }
+          updateDraftWordCount();
+        }
+      });
+    }
 
     // Primary Actions
     el.analyzeBtn.addEventListener('click', runAnalysis);

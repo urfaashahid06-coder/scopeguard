@@ -52,6 +52,10 @@
               <span class="dropdown-item-title">Sample C: Social Media Posts</span>
               <span class="dropdown-item-sub">Agreed scope respected • Rs 0 extra</span>
             </button>
+            <button type="button" class="dropdown-item" data-sample="D">
+              <span class="dropdown-item-title">Sample D: Online Store (Roman Urdu)</span>
+              <span class="dropdown-item-sub">Payment &amp; App requests • Rs 70,000 extra</span>
+            </button>
           </div>
         </div>
 
@@ -479,6 +483,13 @@
               <p class="panel-desc">AI-drafted, strictly verified by code against calculated numbers.</p>
             </div>
             <div class="draft-header-badges">
+              <div class="draft-lang-wrap" style="display:flex; align-items:center; gap:6px;">
+                <label for="draftLanguage" style="font-size:0.75rem; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.04em;">Draft language:</label>
+                <select id="draftLanguage" class="select-sm" style="padding:4px 8px; font-size:0.75rem; font-weight:500; border-radius:4px; border:1px solid var(--border); background:#fff; color:#111; cursor:pointer;">
+                  <option value="en" selected>English</option>
+                  <option value="roman-ur">Roman Urdu</option>
+                </select>
+              </div>
               <span class="audit-badge">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
                 Amounts Verified
