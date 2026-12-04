@@ -18,18 +18,19 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-function safeRequire(relPath) {
+// Statically require handlers so Vercel's bundler (@vercel/nft) traces and includes them in the deployment
+function loadModule(loader, name) {
   try {
-    return { fn: require(relPath), error: null };
+    return { fn: loader(), error: null };
   } catch (err) {
-    console.error(`Failed loading ${relPath}:`, err);
+    console.error(`Failed loading ${name}:`, err.message);
     return { fn: null, error: err };
   }
 }
 
-const analyzeMod = safeRequire('./api/analyze.js');
-const draftMod = safeRequire('./api/draft.js');
-const saveMod = safeRequire('./api/save.js');
+const analyzeMod = loadModule(() => require('./api/analyze.js'), './api/analyze.js');
+const draftMod = loadModule(() => require('./api/draft.js'), './api/draft.js');
+const saveMod = loadModule(() => require('./api/save.js'), './api/save.js');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
