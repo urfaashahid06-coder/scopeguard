@@ -1,3 +1,4 @@
+// System instructions are prepended directly to the user prompt string (no systemInstruction in Gemini API payload).
 const { callModel } = require('./_model.js');
 const { checkInput, runAnalyze } = require('../lib/agent.js');
 

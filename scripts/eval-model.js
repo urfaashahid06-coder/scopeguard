@@ -1,4 +1,5 @@
 // Run: node scripts/eval-model.js
+// Evaluates Gemini model with system instructions prepended to user prompt directly (no systemInstruction in Gemini API payload).
 const fs = require('fs'), path = require('path');
 const envPath = path.join(__dirname, '..', '.env.local');
 if (fs.existsSync(envPath)) {
