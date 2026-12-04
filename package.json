@@ -1,0 +1,20 @@
+{
+  "name": "scopeguard",
+  "version": "1.0.0",
+  "description": "AI agent that catches scope creep in client chats before it becomes unpaid work.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node scripts/test-core.js && node scripts/test-agent.js"
+  },
+  "keywords": [
+    "scope-creep",
+    "freelance",
+    "ai-agent",
+    "gemini",
+    "guardrails"
+  ],
+  "author": "",
+  "license": "MIT"
+}
