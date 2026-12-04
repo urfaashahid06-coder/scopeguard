@@ -37,22 +37,27 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon'
 };
 
-const server = http.createServer(async (req, res) => {
-  const parsed = url.parse(req.url, true);
+const handler = async (req, res) => {
+  const parsed = new URL(req.url, 'http://localhost');
   const pathname = parsed.pathname;
+  const query = Object.fromEntries(parsed.searchParams.entries());
 
-  // Enhance res with Vercel serverless helper methods
-  res.status = (code) => {
-    res.statusCode = code;
-    return res;
-  };
-  res.json = (data) => {
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify(data));
-    return res;
-  };
+  // Enhance res with Vercel serverless helper methods if missing
+  if (typeof res.status !== 'function') {
+    res.status = (code) => {
+      res.statusCode = code;
+      return res;
+    };
+  }
+  if (typeof res.json !== 'function') {
+    res.json = (data) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(data));
+      return res;
+    };
+  }
 
-  // Enable CORS for easy local testing
+  // Enable CORS for easy local and cross-origin testing
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -82,11 +87,19 @@ const server = http.createServer(async (req, res) => {
 
   // API endpoints
   if (pathname === '/api/save' && req.method === 'GET') {
-    req.query = parsed.query;
+    req.query = req.query || query;
     return saveHandler(req, res);
   }
 
   if (pathname === '/api/analyze' || pathname === '/api/draft' || pathname === '/api/save') {
+    // If req.body is already present (e.g. pre-parsed by Vercel serverless runtime)
+    if (req.body !== undefined && req.body !== null && typeof req.body === 'object') {
+      req.query = req.query || query;
+      if (pathname === '/api/analyze') return analyzeHandler(req, res);
+      if (pathname === '/api/draft') return draftHandler(req, res);
+      if (pathname === '/api/save') return saveHandler(req, res);
+    }
+
     let rawBody = '';
     req.on('data', chunk => {
       rawBody += chunk;
@@ -102,6 +115,7 @@ const server = http.createServer(async (req, res) => {
         req.body = rawBody;
       }
 
+      req.query = req.query || query;
       if (pathname === '/api/analyze') {
         return analyzeHandler(req, res);
       }
@@ -109,17 +123,19 @@ const server = http.createServer(async (req, res) => {
         return draftHandler(req, res);
       }
       if (pathname === '/api/save') {
-        req.query = parsed.query;
         return saveHandler(req, res);
       }
     });
     return;
   }
 
-  // Static file routing
+  // Static file routing: make sure public/ static files resolve using path.join(__dirname, 'public')
+  const publicDir = path.join(__dirname, 'public');
   let filePath = '';
   if (pathname === '/' || pathname === '/index.html') {
     filePath = path.join(__dirname, 'public', 'index.html');
+  } else if (pathname.startsWith('/public/')) {
+    filePath = path.join(__dirname, 'public', pathname.replace(/^\/public\//, ''));
   } else if (pathname.startsWith('/core/')) {
     filePath = path.join(__dirname, pathname);
   } else if (pathname.startsWith('/data/')) {
@@ -142,15 +158,24 @@ const server = http.createServer(async (req, res) => {
     const stream = fs.createReadStream(filePath);
     stream.pipe(res);
   });
-});
+};
 
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(`================================================`);
-  console.log(` ScopeGuard server active at http://localhost:${PORT}`);
-  console.log(` Plain Node.js • Model: ${process.env.GEMINI_MODEL || 'Not Set'}`);
-  console.log(` API key detected: ${process.env.GEMINI_API_KEY ? 'Yes' : 'No'}`);
-  console.log(`================================================`);
-});
+// Only call .listen(...) when running locally (if (require.main === module) or if (!process.env.VERCEL))
+if (require.main === module) {
+  if (!process.env.VERCEL) {
+    const PORT = process.env.PORT || 3000;
+    const server = http.createServer(handler);
+    server.listen(PORT, () => {
+      console.log(`================================================`);
+      console.log(` ScopeGuard server active at http://localhost:${PORT}`);
+      console.log(` Plain Node.js • Model: ${process.env.GEMINI_MODEL || 'Not Set'}`);
+      console.log(` API key detected: ${process.env.GEMINI_API_KEY ? 'Yes' : 'No'}`);
+      console.log(`================================================`);
+    });
+  }
+}
 
-module.exports = server;
+// Export the HTTP request handler for Vercel serverless deployment (module.exports = handler or module.exports = app)
+module.exports = handler;
+module.exports.handler = handler;
+module.exports.app = handler;
